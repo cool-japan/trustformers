@@ -34,7 +34,7 @@ impl PyLlamaModel {
     pub fn new(
         py: Python<'_>,
         config: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, PyPreTrainedModel)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let llama_config = if let Some(cfg) = config {
             parse_llama_config(cfg)?
         } else {
@@ -46,12 +46,10 @@ impl PyLlamaModel {
 
         let config_dict = llama_config_to_dict(py, &llama_config)?;
 
-        Ok((
-            PyLlamaModel { inner: model },
-            PyPreTrainedModel {
-                config: config_dict.into(),
-            },
-        ))
+        Ok(PyClassInitializer::from(PyPreTrainedModel {
+            config: config_dict.into(),
+        })
+        .add_subclass(PyLlamaModel { inner: model }))
     }
 
     /// Load a pretrained LLaMA model from HuggingFace Hub
@@ -106,12 +104,10 @@ impl PyLlamaModel {
 
         Py::new(
             py,
-            (
-                PyLlamaModel { inner: model },
-                PyPreTrainedModel {
-                    config: config_dict.into(),
-                },
-            ),
+            PyClassInitializer::from(PyPreTrainedModel {
+                config: config_dict.into(),
+            })
+            .add_subclass(PyLlamaModel { inner: model }),
         )
     }
 

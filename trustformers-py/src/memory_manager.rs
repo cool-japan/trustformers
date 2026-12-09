@@ -301,15 +301,11 @@ where
     }
 
     pub fn as_slice(&self) -> &[T] {
-        self.buffer
-            .as_ref()
-            .expect("buffer is always Some until Drop")
+        self.buffer.as_ref().expect("buffer is always Some until Drop")
     }
 
     pub fn as_mut_slice(&mut self) -> &mut [T] {
-        self.buffer
-            .as_mut()
-            .expect("buffer is always Some until Drop")
+        self.buffer.as_mut().expect("buffer is always Some until Drop")
     }
 }
 

@@ -115,7 +115,7 @@ result = tensor.matmul(tensor.transpose())
 
 ## Supported Python classes
 
-Models: `BertModel`, `BertForSequenceClassification`, `BertForTokenClassification`, `BertForQuestionAnswering`, `GPT2Model`, `GPT2LMHeadModel`, `T5Model`, `LlamaModel`, `RwkvModel`, `MambaModel` (all extend `PreTrainedModel`).
+Models: `BertModel`, `BertForSequenceClassification`, `BertForTokenClassification`, `BertForQuestionAnswering`, `GPT2Model`, `GPT2LMHeadModel`, `T5Model`, `LlamaModel`, `RwkvModel`, `MambaModel` (`BertModel`, `GPT2Model`, `T5Model`, `LlamaModel`, `RwkvModel` and `MambaModel` extend `PreTrainedModel`; the task-head classes and `GPT2LMHeadModel` do not).
 
 Tokenizers: `WordPieceTokenizer`, `BPETokenizer` (both extend `PreTrainedTokenizer`; both support a real `text_pair` sequence-pair encoding, see above).
 

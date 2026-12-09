@@ -651,7 +651,10 @@ mod tests {
     fn get_lr_does_not_panic_when_current_step_exceeds_num_training_steps() {
         let scheduler = PyLRScheduler::new("linear", 10, 100);
         let lr = scheduler.get_lr(10_000);
-        assert_eq!(lr, 0.0, "training queried far past its end should report a zero rate");
+        assert_eq!(
+            lr, 0.0,
+            "training queried far past its end should report a zero rate"
+        );
     }
 
     /// Regression: previously `self.num_training_steps - self.warmup_steps`
@@ -678,13 +681,21 @@ mod tests {
         let scheduler = PyLRScheduler::new("linear", 0, 100);
         assert_eq!(scheduler.get_lr(0), 1.0);
         assert_eq!(scheduler.get_lr(100), 0.0);
-        assert!((scheduler.get_lr(50) - 0.5).abs() < 1e-6, "{}", scheduler.get_lr(50));
+        assert!(
+            (scheduler.get_lr(50) - 0.5).abs() < 1e-6,
+            "{}",
+            scheduler.get_lr(50)
+        );
     }
 
     #[test]
     fn get_lr_ramps_up_linearly_during_warmup() {
         let scheduler = PyLRScheduler::new("linear", 10, 100);
         assert_eq!(scheduler.get_lr(0), 0.0);
-        assert!((scheduler.get_lr(5) - 0.5).abs() < 1e-6, "{}", scheduler.get_lr(5));
+        assert!(
+            (scheduler.get_lr(5) - 0.5).abs() < 1e-6,
+            "{}",
+            scheduler.get_lr(5)
+        );
     }
 }

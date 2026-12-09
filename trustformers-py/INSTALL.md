@@ -14,7 +14,7 @@ pip install trustformers
 
 ### Prerequisites
 
-1. **Python 3.8 or higher**
+1. **Python 3.9 or higher**
    ```bash
    python --version
    ```
@@ -253,13 +253,13 @@ pip install trustformers[all]
 
 ### Compatibility Matrix
 
-| Feature | Python 3.8 | Python 3.9 | Python 3.10 | Python 3.11 | Python 3.12 |
-|---------|-------------|-------------|--------------|--------------|--------------|
-| Core Features | ✅ | ✅ | ✅ | ✅ | ✅ |
-| PyTorch | ✅ | ✅ | ✅ | ✅ | ✅ |
-| JAX | ✅ | ✅ | ✅ | ✅ | ⚠️* |
-| MLOps Tools | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Serving | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Feature | Python 3.9 | Python 3.10 | Python 3.11 | Python 3.12 |
+|---------|-------------|--------------|--------------|--------------|
+| Core Features | ✅ | ✅ | ✅ | ✅ |
+| PyTorch | ✅ | ✅ | ✅ | ✅ |
+| JAX | ✅ | ✅ | ✅ | ⚠️* |
+| MLOps Tools | ✅ | ✅ | ✅ | ✅ |
+| Serving | ✅ | ✅ | ✅ | ✅ |
 
 *JAX support for Python 3.12 may require pre-release versions.
 
@@ -331,7 +331,7 @@ maturin build --release
 
 ### Build for multiple Python versions:
 ```bash
-maturin build --release --interpreter python3.8 python3.9 python3.10 python3.11
+maturin build --release --interpreter python3.9 python3.10 python3.11
 ```
 
 ### Build manylinux wheels (Linux):

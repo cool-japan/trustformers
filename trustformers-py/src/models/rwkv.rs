@@ -9,8 +9,7 @@
 use super::base::PyPreTrainedModel;
 use super::helpers::{argmax_last_token, build_token_tensor, extract_token_ids};
 use super::weights::{
-    load_config_from_hub, load_pretrained_weights, report_weight_loading,
-    save_pretrained_for_model,
+    load_config_from_hub, load_pretrained_weights, report_weight_loading, save_pretrained_for_model,
 };
 use crate::tensor::PyTensor;
 use pyo3::exceptions::PyValueError;
@@ -37,21 +36,22 @@ impl PyRwkvModel {
     pub fn new(
         py: Python<'_>,
         config: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, PyPreTrainedModel)> {
-        let rwkv_config =
-            if let Some(cfg) = config { parse_rwkv_config(cfg)? } else { RwkvConfig::default() };
+    ) -> PyResult<PyClassInitializer<Self>> {
+        let rwkv_config = if let Some(cfg) = config {
+            parse_rwkv_config(cfg)?
+        } else {
+            RwkvConfig::default()
+        };
 
         let model = RwkvModel::new(rwkv_config.clone())
             .map_err(|e| PyValueError::new_err(format!("Failed to create RWKV model: {}", e)))?;
 
         let config_dict = rwkv_config_to_dict(py, &rwkv_config)?;
 
-        Ok((
-            PyRwkvModel { inner: model },
-            PyPreTrainedModel {
-                config: config_dict.into(),
-            },
-        ))
+        Ok(PyClassInitializer::from(PyPreTrainedModel {
+            config: config_dict.into(),
+        })
+        .add_subclass(PyRwkvModel { inner: model }))
     }
 
     /// Load a pretrained RWKV model
@@ -118,12 +118,10 @@ impl PyRwkvModel {
 
         Py::new(
             py,
-            (
-                PyRwkvModel { inner: model },
-                PyPreTrainedModel {
-                    config: config_dict.into(),
-                },
-            ),
+            PyClassInitializer::from(PyPreTrainedModel {
+                config: config_dict.into(),
+            })
+            .add_subclass(PyRwkvModel { inner: model }),
         )
     }
 
@@ -167,10 +165,9 @@ impl PyRwkvModel {
         let mut tokens = extract_token_ids(&input_ids.inner)?;
         while tokens.len() < max_length {
             let input_tensor = build_token_tensor(&tokens)?;
-            let logits = self
-                .inner
-                .forward_lm(&input_tensor)
-                .map_err(|e| PyValueError::new_err(format!("Generation forward pass failed: {}", e)))?;
+            let logits = self.inner.forward_lm(&input_tensor).map_err(|e| {
+                PyValueError::new_err(format!("Generation forward pass failed: {}", e))
+            })?;
             tokens.push(argmax_last_token(&logits)? as i64);
         }
         Ok(PyTensor {

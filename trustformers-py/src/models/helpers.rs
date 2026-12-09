@@ -94,10 +94,9 @@ pub(super) fn argmax_last_token(logits: &Tensor) -> PyResult<usize> {
         ));
     }
     let data = logits.to_vec_f32().map_err(trustformers_error_to_py_err)?;
-    let last_offset = data
-        .len()
-        .checked_sub(vocab)
-        .ok_or_else(|| PyValueError::new_err("Logits tensor is smaller than the vocabulary size"))?;
+    let last_offset = data.len().checked_sub(vocab).ok_or_else(|| {
+        PyValueError::new_err("Logits tensor is smaller than the vocabulary size")
+    })?;
     let mut best_idx = 0usize;
     let mut best_val = f32::NEG_INFINITY;
     for (j, &v) in data[last_offset..].iter().enumerate() {

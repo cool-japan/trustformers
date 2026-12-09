@@ -84,8 +84,8 @@ use crate::models::{
     PyRwkvModel, PyT5Model,
 };
 use crate::pipelines::{
-    PyPipeline, PyQuestionAnsweringPipeline, PyTextClassificationPipeline, PyTextGenerationPipeline,
-    PyTokenClassificationPipeline,
+    PyPipeline, PyQuestionAnsweringPipeline, PyTextClassificationPipeline,
+    PyTextGenerationPipeline, PyTokenClassificationPipeline,
 };
 // use crate::complex_tensor::PyComplexTensor;
 // use crate::performance::{MemoryTracker, PerformanceProfiler, PerformanceUtils, ProfilerContext};

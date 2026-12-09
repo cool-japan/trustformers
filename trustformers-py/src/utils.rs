@@ -615,9 +615,8 @@ mod tests {
             "scalars",
             r#"{"model_name": "gpt2", "num_layers": 12, "temperature": 0.7, "use_cache": true, "tokenizer": null}"#,
         );
-        let config =
-            PyConfig::from_file(path.to_str().expect("utf-8 temp path").to_string())
-                .expect("valid JSON must parse");
+        let config = PyConfig::from_file(path.to_str().expect("utf-8 temp path").to_string())
+            .expect("valid JSON must parse");
         assert_eq!(
             config.get("model_name".to_string(), None).as_deref(),
             Some("gpt2")
@@ -644,9 +643,8 @@ mod tests {
     #[test]
     fn from_file_serializes_nested_arrays_and_objects_as_json_text() {
         let path = temp_config_file("nested", r#"{"layers": [1, 2, 3], "extra": {"a": 1}}"#);
-        let config =
-            PyConfig::from_file(path.to_str().expect("utf-8 temp path").to_string())
-                .expect("valid JSON must parse");
+        let config = PyConfig::from_file(path.to_str().expect("utf-8 temp path").to_string())
+            .expect("valid JSON must parse");
         assert_eq!(
             config.get("layers".to_string(), None).as_deref(),
             Some("[1,2,3]")
@@ -664,9 +662,8 @@ mod tests {
         // implementation set only a "loaded_from" entry and nothing else,
         // whatever the file actually contained.
         let path = temp_config_file("regression", r#"{"real_key": "real_value"}"#);
-        let config =
-            PyConfig::from_file(path.to_str().expect("utf-8 temp path").to_string())
-                .expect("valid JSON must parse");
+        let config = PyConfig::from_file(path.to_str().expect("utf-8 temp path").to_string())
+            .expect("valid JSON must parse");
         assert_eq!(
             config.get("real_key".to_string(), None).as_deref(),
             Some("real_value")

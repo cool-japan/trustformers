@@ -1,9 +1,9 @@
-use scirs2_numpy::{
-    IxDyn, PyArray, PyArrayDyn, PyArrayMethods, PyReadonlyArrayDyn, PyUntypedArrayMethods,
-};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
+use scirs2_numpy::{
+    IxDyn, PyArray, PyArrayDyn, PyArrayMethods, PyReadonlyArrayDyn, PyUntypedArrayMethods,
+};
 use trustformers_core::autodiff::variable::Variable;
 use trustformers_core::tensor::Tensor;
 
@@ -480,9 +480,9 @@ impl PyTensor {
                         shape[ax] = 1;
                     }
                 }
-                result
-                    .reshape(&shape)
-                    .map_err(|e| PyValueError::new_err(format!("Reshape for keepdim failed: {}", e)))?
+                result.reshape(&shape).map_err(|e| {
+                    PyValueError::new_err(format!("Reshape for keepdim failed: {}", e))
+                })?
             },
             _ => result,
         };
@@ -523,9 +523,9 @@ impl PyTensor {
                         shape[ax] = 1;
                     }
                 }
-                result
-                    .reshape(&shape)
-                    .map_err(|e| PyValueError::new_err(format!("Reshape for keepdim failed: {}", e)))?
+                result.reshape(&shape).map_err(|e| {
+                    PyValueError::new_err(format!("Reshape for keepdim failed: {}", e))
+                })?
             },
             _ => result,
         };

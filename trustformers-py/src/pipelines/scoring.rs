@@ -172,7 +172,10 @@ mod tests {
     fn softmax_is_a_distribution() {
         let scores = softmax(&[1.0, 2.0, 3.0]).expect("finite logits");
         let total: f32 = scores.iter().sum();
-        assert!((total - 1.0).abs() < 1e-6, "scores must sum to 1, got {total}");
+        assert!(
+            (total - 1.0).abs() < 1e-6,
+            "scores must sum to 1, got {total}"
+        );
         assert!(scores[2] > scores[1] && scores[1] > scores[0]);
     }
 
@@ -196,8 +199,11 @@ mod tests {
     /// come from the logits, sum to 1, and are ordered best-first.
     #[test]
     fn ranks_labels_by_probability() {
-        let ranked = rank_labels(&[0.5, 2.5, 1.0], &labels(&["NEGATIVE", "POSITIVE", "NEUTRAL"]))
-            .expect("matching widths");
+        let ranked = rank_labels(
+            &[0.5, 2.5, 1.0],
+            &labels(&["NEGATIVE", "POSITIVE", "NEUTRAL"]),
+        )
+        .expect("matching widths");
         assert_eq!(ranked[0].label, "POSITIVE");
         assert_eq!(ranked[1].label, "NEUTRAL");
         assert_eq!(ranked[2].label, "NEGATIVE");
@@ -291,7 +297,10 @@ mod tests {
 
         assert_eq!(ranked.len(), 3);
         let total: f32 = ranked.iter().map(|scored| scored.score).sum();
-        assert!((total - 1.0).abs() < 1e-5, "scores must sum to 1, got {total}");
+        assert!(
+            (total - 1.0).abs() < 1e-5,
+            "scores must sum to 1, got {total}"
+        );
         assert!(ranked.windows(2).all(|pair| pair[0].score >= pair[1].score));
         let mut returned: Vec<&str> = ranked.iter().map(|scored| scored.label.as_str()).collect();
         returned.sort_unstable();
@@ -311,7 +320,9 @@ mod tests {
 
         // A head of a different width than the label list is a configuration
         // error, not something to pad over.
-        assert!(classify_with_bert(&model, tokenized(&[7, 8]), &labels(&["A", "B"]), None).is_err());
+        assert!(
+            classify_with_bert(&model, tokenized(&[7, 8]), &labels(&["A", "B"]), None).is_err()
+        );
     }
 
     /// Different inputs must give different scores -- the property the fixed
@@ -355,8 +366,8 @@ mod tests {
     fn top_k_truncates_and_rejects_zero() {
         let model = tiny_classifier(4);
         let names = labels(&["A", "B", "C", "D"]);
-        let ranked = classify_with_bert(&model, tokenized(&[1, 2]), &names, Some(2))
-            .expect("forward pass");
+        let ranked =
+            classify_with_bert(&model, tokenized(&[1, 2]), &names, Some(2)).expect("forward pass");
         assert_eq!(ranked.len(), 2);
         assert!(classify_with_bert(&model, tokenized(&[1, 2]), &names, Some(0)).is_err());
     }

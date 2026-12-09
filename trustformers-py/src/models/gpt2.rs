@@ -6,7 +6,9 @@
 
 use super::base::PyPreTrainedModel;
 use super::generation;
-use super::helpers::{build_usize_token_tensor, extract_token_ids_usize, tokenized_input_from_tensors};
+use super::helpers::{
+    build_usize_token_tensor, extract_token_ids_usize, tokenized_input_from_tensors,
+};
 use super::losses;
 use super::weights::{
     load_config_from_hub, load_pretrained_weights, report_weight_loading,
@@ -40,7 +42,7 @@ impl PyGPT2Model {
     pub fn new(
         py: Python<'_>,
         config: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, PyPreTrainedModel)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let gpt2_config = if let Some(cfg) = config {
             parse_gpt2_config(cfg)?
         } else {
@@ -52,12 +54,10 @@ impl PyGPT2Model {
 
         let config_dict = gpt2_config_to_dict(py, &gpt2_config)?;
 
-        Ok((
-            PyGPT2Model { inner: model },
-            PyPreTrainedModel {
-                config: config_dict.into(),
-            },
-        ))
+        Ok(PyClassInitializer::from(PyPreTrainedModel {
+            config: config_dict.into(),
+        })
+        .add_subclass(PyGPT2Model { inner: model }))
     }
 
     /// Load from pretrained model
@@ -104,12 +104,10 @@ impl PyGPT2Model {
 
         Py::new(
             py,
-            (
-                PyGPT2Model { inner: model },
-                PyPreTrainedModel {
-                    config: config_dict.into(),
-                },
-            ),
+            PyClassInitializer::from(PyPreTrainedModel {
+                config: config_dict.into(),
+            })
+            .add_subclass(PyGPT2Model { inner: model }),
         )
     }
 
@@ -307,12 +305,12 @@ impl PyGPT2LMHeadModel {
                 // Compute cross-entropy loss for language modeling (next token prediction)
                 let loss_value =
                     losses::language_modeling_cross_entropy(&logits, &labels_tensor.inner)
-                    .map_err(|e| {
-                        PyValueError::new_err(format!(
-                            "Language modeling loss calculation failed: {}",
-                            e
-                        ))
-                    })?;
+                        .map_err(|e| {
+                            PyValueError::new_err(format!(
+                                "Language modeling loss calculation failed: {}",
+                                e
+                            ))
+                        })?;
 
                 let loss = PyTensor::from_tensor(Tensor::scalar(loss_value).map_err(|e| {
                     PyValueError::new_err(format!("Failed to create loss tensor: {}", e))

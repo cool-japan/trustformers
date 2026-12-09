@@ -222,7 +222,8 @@ mod tests {
 
     fn tensor(shape: &[usize], values: Vec<f32>) -> Tensor {
         Tensor::F32(
-            ArrayD::from_shape_vec(IxDyn(shape), values).expect("fixture shape matches value count"),
+            ArrayD::from_shape_vec(IxDyn(shape), values)
+                .expect("fixture shape matches value count"),
         )
     }
 
@@ -278,7 +279,10 @@ mod tests {
     fn classification_loss_rejects_a_label_count_that_does_not_match_the_batch() {
         let logits = tensor(&[2, 2], vec![0.0, 1.0, 1.0, 0.0]);
         let result = classification_cross_entropy(&logits, &tensor(&[3], vec![0.0, 1.0, 0.0]));
-        assert!(result.is_err(), "a label/row count mismatch must be an error");
+        assert!(
+            result.is_err(),
+            "a label/row count mismatch must be an error"
+        );
     }
 
     #[test]
@@ -301,14 +305,20 @@ mod tests {
         // zero. The label at index 0 is never scored, which is what "shift"
         // means -- the old implementation ignored labels entirely and could not
         // express this at all.
-        let logits = tensor(&[3, 3], vec![
-            -9.0, 9.0, -9.0, // position 0 -> token 1
-            -9.0, -9.0, 9.0, // position 1 -> token 2
-            0.0, 0.0, 0.0, // position 2 is dropped by the shift
-        ]);
+        let logits = tensor(
+            &[3, 3],
+            vec![
+                -9.0, 9.0, -9.0, // position 0 -> token 1
+                -9.0, -9.0, 9.0, // position 1 -> token 2
+                0.0, 0.0, 0.0, // position 2 is dropped by the shift
+            ],
+        );
         let labels = tensor(&[3], vec![0.0, 1.0, 2.0]);
         let loss = language_modeling_cross_entropy(&logits, &labels).expect("aligned labels score");
-        assert!(loss < 1e-3, "a perfectly predicted sequence should cost ~0, got {loss}");
+        assert!(
+            loss < 1e-3,
+            "a perfectly predicted sequence should cost ~0, got {loss}"
+        );
 
         // Same logits, labels rotated: now every prediction is wrong.
         let wrong_labels = tensor(&[3], vec![0.0, 2.0, 1.0]);
@@ -325,12 +335,11 @@ mod tests {
         // The last position has no next token, so changing its logits must not
         // change the loss at all.
         let labels = tensor(&[3], vec![0.0, 1.0, 2.0]);
-        let base = tensor(&[3, 3], vec![
-            -1.0, 2.0, 0.5, -0.5, 0.0, 3.0, 0.0, 0.0, 0.0,
-        ]);
-        let perturbed = tensor(&[3, 3], vec![
-            -1.0, 2.0, 0.5, -0.5, 0.0, 3.0, 40.0, -40.0, 12.0,
-        ]);
+        let base = tensor(&[3, 3], vec![-1.0, 2.0, 0.5, -0.5, 0.0, 3.0, 0.0, 0.0, 0.0]);
+        let perturbed = tensor(
+            &[3, 3],
+            vec![-1.0, 2.0, 0.5, -0.5, 0.0, 3.0, 40.0, -40.0, 12.0],
+        );
         let a = language_modeling_cross_entropy(&base, &labels).expect("aligned labels score");
         let b = language_modeling_cross_entropy(&perturbed, &labels).expect("aligned labels score");
         assert!((a - b).abs() < 1e-6, "{a} vs {b}");
@@ -398,7 +407,10 @@ mod tests {
         )
         .expect("valid positions score");
         let expected = (1.0f32 + (-5.0f32).exp()).ln();
-        assert!((loss - expected).abs() < 1e-6, "expected {expected}, got {loss}");
+        assert!(
+            (loss - expected).abs() < 1e-6,
+            "expected {expected}, got {loss}"
+        );
     }
 
     /// A tampered start position must change the loss: the replaced

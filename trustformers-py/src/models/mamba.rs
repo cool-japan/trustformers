@@ -9,8 +9,7 @@
 use super::base::PyPreTrainedModel;
 use super::helpers::{argmax_last_token, build_token_tensor, extract_token_ids};
 use super::weights::{
-    load_config_from_hub, load_pretrained_weights, report_weight_loading,
-    save_pretrained_for_model,
+    load_config_from_hub, load_pretrained_weights, report_weight_loading, save_pretrained_for_model,
 };
 use crate::tensor::PyTensor;
 use pyo3::exceptions::PyValueError;
@@ -37,9 +36,12 @@ impl PyMambaModel {
     pub fn new(
         py: Python<'_>,
         config: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, PyPreTrainedModel)> {
-        let mut mamba_config =
-            if let Some(cfg) = config { parse_mamba_config(cfg)? } else { MambaConfig::default() };
+    ) -> PyResult<PyClassInitializer<Self>> {
+        let mut mamba_config = if let Some(cfg) = config {
+            parse_mamba_config(cfg)?
+        } else {
+            MambaConfig::default()
+        };
         // Materialise an explicit LM head so `generate` yields vocabulary-sized logits.
         mamba_config.tie_word_embeddings = false;
 
@@ -48,12 +50,10 @@ impl PyMambaModel {
 
         let config_dict = mamba_config_to_dict(py, &mamba_config)?;
 
-        Ok((
-            PyMambaModel { inner: model },
-            PyPreTrainedModel {
-                config: config_dict.into(),
-            },
-        ))
+        Ok(PyClassInitializer::from(PyPreTrainedModel {
+            config: config_dict.into(),
+        })
+        .add_subclass(PyMambaModel { inner: model }))
     }
 
     /// Load a pretrained Mamba model
@@ -113,12 +113,10 @@ impl PyMambaModel {
 
         Py::new(
             py,
-            (
-                PyMambaModel { inner: model },
-                PyPreTrainedModel {
-                    config: config_dict.into(),
-                },
-            ),
+            PyClassInitializer::from(PyPreTrainedModel {
+                config: config_dict.into(),
+            })
+            .add_subclass(PyMambaModel { inner: model }),
         )
     }
 
@@ -162,10 +160,9 @@ impl PyMambaModel {
         let mut tokens = extract_token_ids(&input_ids.inner)?;
         while tokens.len() < max_length {
             let input_tensor = build_token_tensor(&tokens)?;
-            let logits = self
-                .inner
-                .forward_lm(&input_tensor)
-                .map_err(|e| PyValueError::new_err(format!("Generation forward pass failed: {}", e)))?;
+            let logits = self.inner.forward_lm(&input_tensor).map_err(|e| {
+                PyValueError::new_err(format!("Generation forward pass failed: {}", e))
+            })?;
             tokens.push(argmax_last_token(&logits)? as i64);
         }
         Ok(PyTensor {

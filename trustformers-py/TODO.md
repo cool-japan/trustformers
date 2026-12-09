@@ -366,7 +366,7 @@ pytest tests/benchmarks/ --benchmark-only
 
 ## Known Limitations
 
-- PyO3 requires Python 3.7+
+- Requires Python 3.9+ (the extension is built against the `abi3-py39` stable ABI; PyO3 0.30 supports Python 3.9 and newer)
 - Some advanced Rust features not exposed to Python
 - GIL may limit parallelism in pure Python code
 - Large model loading requires significant memory
@@ -375,10 +375,16 @@ pytest tests/benchmarks/ --benchmark-only
   resolves a local path -- either the string itself, or a directory/sibling
   holding `config.json` and (`model.safetensors` | `pytorch_model.bin`). A name
   that isn't a local path raises immediately rather than attempting a download.
-- **`BertModel`/`GPT2Model`/`GPT2LMHeadModel`/`T5Model`/`LlamaModel` load real
-  checkpoint weights** (safetensors or PyTorch `.bin`, via
+- **`BertModel`/`GPT2Model`/`GPT2LMHeadModel` load real checkpoint weights**
+  (safetensors or PyTorch `.bin`, via
   `trustformers_core::traits::Model::load_pretrained`) when a local checkpoint
-  is found next to the config; `RwkvModel`/`MambaModel::from_pretrained` still
+  is found next to the config. **`T5Model`/`LlamaModel.from_pretrained` raise
+  when a checkpoint is present**: their `Model::load_pretrained` in
+  `trustformers-models` is not implemented (LLaMA returns `not_implemented`,
+  T5 an error pointing at `load_weights_from_reader`), so not even a checkpoint
+  written by their own `save_pretrained` loads back (checked 2026-12-09 with a
+  save/load round trip); without a checkpoint they use random initialisation.
+  `RwkvModel`/`MambaModel::from_pretrained` still
   fall back to random initialisation for *any* checkpoint, because their
   `Model::load_pretrained` in `trustformers-models` is not implemented yet
   (returns a structured `not_implemented` error, which surfaces as a Python
@@ -512,39 +518,33 @@ pytest tests/benchmarks/ --benchmark-only
 
 ### Dependency pins (PyO3 0.28 / SciRS2 0.5.1)
 
-**Status:** deliberate pin, not drift. Recorded here because it is the one place
-this crate knowingly departs from the workspace's "always the latest crates.io
-version" policy.
+**Status:** ~~deliberate pin~~ **Closed** (2026-12-09). This crate now uses
+`pyo3` 0.30 (0.30.1) with `scirs2-numpy` / `scirs2-core` 0.6.6, the versions
+SciRS2 0.6.6 itself is built against, so the crate no longer departs from the
+"always the latest crates.io version" policy here.
 
-- `pyo3 = "0.28"` and `scirs2-core` / `scirs2-numpy` `= "0.5.1"` are pinned
-  *together*. They cannot be bumped independently:
-  - `scirs2-numpy` 0.6.x hard-requires `pyo3 = "0.29.0"` (verified against its
-    published `Cargo.toml`).
-  - `pyo3` declares `links = "python"`, so Cargo permits **exactly one** `pyo3`
-    version in the dependency graph. A `scirs2-numpy` on 0.29 next to this
-    crate's own `pyo3 = "0.28"` is therefore not a resolvable graph, not merely
-    a warning.
-  - 0.5.1 is the pair this crate's `Cargo.lock` already resolves against
-    `pyo3` 0.28.3.
-- **Migrating requires a PyO3 0.28 -> 0.29 pass over this crate's whole binding
-  surface** (~10k lines across `models/`, `pipelines/`, `tokenizers.rs`,
-  `tensor*.rs`, `training.rs`, `auto.rs`). It is a single atomic change --
-  `pyo3`, `pyo3-build-config`, `scirs2-core`, and `scirs2-numpy` all move in one
-  commit or none of them do.
-- **Security context:** RUSTSEC-2026-0176 / RUSTSEC-2026-0177 are the advisories
-  that make this worth tracking rather than leaving as a silent pin. Until the
-  migration lands, the pin is the reason `cargo audit` output for this crate
-  must be read against these two IDs specifically.
-- **Migration checklist** (for whoever picks this up):
-  1. Bump `pyo3`, `pyo3-build-config`, `scirs2-core`, `scirs2-numpy` in one edit.
-  2. Re-check the pyo3 0.29 deprecations this crate already tracks:
-     `Bound::cast` (replaced `PyAnyMethods::downcast` in 0.28) and the removal
-     of the crate-root `PyObject` alias, which every module here re-declares
-     locally as `type PyObject = Py<PyAny>;`.
-  3. `cargo check && cargo clippy --all-targets -- -D warnings && cargo test`
-     from inside `trustformers-py/` -- it is a workspace-excluded crate with its
-     own `[workspace]` table and its own lock file, so workspace-level commands
-     do not cover it.
+- `pyo3`, `pyo3-build-config`, `scirs2-core` and `scirs2-numpy` still move
+  *together*: `pyo3-ffi` declares `links = "python"`, so Cargo permits exactly
+  one PyO3 version in the dependency graph, and `scirs2-numpy` plus
+  `scirs2-core`'s `python` feature fix which one that is.
+- The migration covered PyO3 0.28 -> 0.29 -> 0.30. The only source change it
+  needed: superclass initialization from tuples (deprecated in 0.29). Every
+  `#[new]` of a subclass (`BertModel`, `GPT2Model`, `LlamaModel`, `T5Model`,
+  `RwkvModel`, `MambaModel`, `WordPieceTokenizer`, `BPETokenizer` and the four
+  pipelines) now returns `PyClassInitializer<Self>`, and the matching
+  `from_pretrained` constructors pass a `PyClassInitializer` to `Py::new`
+  instead of a `(Self, Base)` tuple. `#[pyclass(from_py_object)]`, `Bound::cast`
+  and the local `type PyObject = Py<PyAny>;` aliases were already correct for
+  0.30.
+- **Security context:** RUSTSEC-2026-0176 (`PyList` / `PyTuple` iterator
+  `nth` / `nth_back` out-of-bounds read) and RUSTSEC-2026-0177 (missing `Sync`
+  bound on `PyCFunction::new_closure`) are both patched in pyo3 >= 0.29.0, so
+  they no longer apply to this crate.
+- As before, this is a workspace-excluded crate with its own `[workspace]`
+  table and its own lock file: run `cargo check`, `cargo clippy --all-targets
+  -- -D warnings` and the test command from "Running the Rust test suite"
+  below from inside `trustformers-py/`; workspace-level commands at the repo
+  root do not cover it.
 
 ### Build notes
 
@@ -770,4 +770,4 @@ for text, result in zip(texts, results):
 **Last Updated:** Refactored for alpha.1 release
 **Status:** Production-ready Python bindings
 **PyPI:** Available as `trustformers` package
-**Python:** 3.7+ supported
+**Python:** 3.9+ supported

@@ -305,7 +305,7 @@ impl PyTextGenerationPipeline {
         model: &Bound<'_, PyAny>,
         tokenizer: &Bound<'_, PyAny>,
         device: Option<&str>,
-    ) -> PyResult<(Self, PyPipeline)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let lm_head = model.cast::<PyGPT2LMHeadModel>().map_err(|_| {
             PyTypeError::new_err(format!(
                 "text-generation requires a GPT2LMHeadModel (the only model in this crate with a \
@@ -315,13 +315,14 @@ impl PyTextGenerationPipeline {
         })?;
         let resolved_tokenizer = PipelineTokenizer::resolve(tokenizer)?;
 
-        Ok((
-            PyTextGenerationPipeline {
-                model: lm_head.clone().unbind(),
-                tokenizer: resolved_tokenizer,
-            },
-            PyPipeline::base(model, tokenizer, device),
-        ))
+        Ok(
+            PyClassInitializer::from(PyPipeline::base(model, tokenizer, device)).add_subclass(
+                PyTextGenerationPipeline {
+                    model: lm_head.clone().unbind(),
+                    tokenizer: resolved_tokenizer,
+                },
+            ),
+        )
     }
 
     /// Generate text.
@@ -416,7 +417,7 @@ impl PyTextClassificationPipeline {
         model: &Bound<'_, PyAny>,
         tokenizer: &Bound<'_, PyAny>,
         device: Option<&str>,
-    ) -> PyResult<(Self, PyPipeline)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let classifier = model.cast::<PyBertForSequenceClassification>().map_err(|_| {
             PyTypeError::new_err(format!(
                 "text-classification requires a BertForSequenceClassification, got {}",
@@ -425,13 +426,14 @@ impl PyTextClassificationPipeline {
         })?;
         let resolved_tokenizer = PipelineTokenizer::resolve(tokenizer)?;
 
-        Ok((
-            PyTextClassificationPipeline {
-                model: classifier.clone().unbind(),
-                tokenizer: resolved_tokenizer,
-            },
-            PyPipeline::base(model, tokenizer, device),
-        ))
+        Ok(
+            PyClassInitializer::from(PyPipeline::base(model, tokenizer, device)).add_subclass(
+                PyTextClassificationPipeline {
+                    model: classifier.clone().unbind(),
+                    tokenizer: resolved_tokenizer,
+                },
+            ),
+        )
     }
 
     /// Classify text.
@@ -582,7 +584,7 @@ impl PyTokenClassificationPipeline {
         model: &Bound<'_, PyAny>,
         tokenizer: &Bound<'_, PyAny>,
         device: Option<&str>,
-    ) -> PyResult<(Self, PyPipeline)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let head = model.cast::<PyBertForTokenClassification>().map_err(|_| {
             PyTypeError::new_err(format!(
                 "token-classification requires a BertForTokenClassification, got {}",
@@ -591,13 +593,14 @@ impl PyTokenClassificationPipeline {
         })?;
         let resolved_tokenizer = PipelineTokenizer::resolve(tokenizer)?;
 
-        Ok((
-            PyTokenClassificationPipeline {
-                model: head.clone().unbind(),
-                tokenizer: resolved_tokenizer,
-            },
-            PyPipeline::base(model, tokenizer, device),
-        ))
+        Ok(
+            PyClassInitializer::from(PyPipeline::base(model, tokenizer, device)).add_subclass(
+                PyTokenClassificationPipeline {
+                    model: head.clone().unbind(),
+                    tokenizer: resolved_tokenizer,
+                },
+            ),
+        )
     }
 
     /// Tag text with named entities.
@@ -687,7 +690,7 @@ impl PyQuestionAnsweringPipeline {
         model: &Bound<'_, PyAny>,
         tokenizer: &Bound<'_, PyAny>,
         device: Option<&str>,
-    ) -> PyResult<(Self, PyPipeline)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let head = model.cast::<PyBertForQuestionAnswering>().map_err(|_| {
             PyTypeError::new_err(format!(
                 "question-answering requires a BertForQuestionAnswering, got {}",
@@ -698,13 +701,14 @@ impl PyQuestionAnsweringPipeline {
             .cast::<PyWordPieceTokenizer>()
             .map_err(|_| qa_requires_wordpiece(tokenizer))?;
 
-        Ok((
-            PyQuestionAnsweringPipeline {
-                model: head.clone().unbind(),
-                tokenizer: wordpiece.clone().unbind(),
-            },
-            PyPipeline::base(model, tokenizer, device),
-        ))
+        Ok(
+            PyClassInitializer::from(PyPipeline::base(model, tokenizer, device)).add_subclass(
+                PyQuestionAnsweringPipeline {
+                    model: head.clone().unbind(),
+                    tokenizer: wordpiece.clone().unbind(),
+                },
+            ),
+        )
     }
 
     /// Extract an answer to `question` from `context`.
@@ -862,7 +866,10 @@ mod task_tests {
             canonical_task("text-classification"),
             Some(PipelineTask::TextClassification)
         );
-        assert_eq!(canonical_task("ner"), Some(PipelineTask::TokenClassification));
+        assert_eq!(
+            canonical_task("ner"),
+            Some(PipelineTask::TokenClassification)
+        );
         assert_eq!(
             canonical_task("token-classification"),
             Some(PipelineTask::TokenClassification)

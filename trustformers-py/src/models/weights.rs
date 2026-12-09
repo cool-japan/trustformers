@@ -269,8 +269,9 @@ where
     }
 
     let save_path = std::path::Path::new(save_directory);
-    std::fs::create_dir_all(save_path)
-        .map_err(|e| TrustformersError::io_error(format!("failed to create {save_directory}: {e}")))?;
+    std::fs::create_dir_all(save_path).map_err(|e| {
+        TrustformersError::io_error(format!("failed to create {save_directory}: {e}"))
+    })?;
 
     let config_path = save_path.join("config.json");
     let config_json = serde_json::to_string_pretty(model.get_config()).map_err(|e| {
@@ -388,8 +389,17 @@ mod tests {
 
         for layer in 0..config.num_hidden_layers {
             let p = format!("encoder.layer.{layer}.");
-            for proj in ["attention.self.query", "attention.self.key", "attention.self.value", "attention.output.dense"] {
-                tensors.push((format!("{p}{proj}.weight"), vec![hidden, hidden], next(hidden * hidden)));
+            for proj in [
+                "attention.self.query",
+                "attention.self.key",
+                "attention.self.value",
+                "attention.output.dense",
+            ] {
+                tensors.push((
+                    format!("{p}{proj}.weight"),
+                    vec![hidden, hidden],
+                    next(hidden * hidden),
+                ));
                 tensors.push((format!("{p}{proj}.bias"), vec![hidden], next(hidden)));
             }
             for norm in ["attention.output.LayerNorm", "output.LayerNorm"] {
@@ -421,9 +431,12 @@ mod tests {
                 // Leak intentionally: the fixture only needs to outlive `serialize`,
                 // called immediately below, inside this same function.
                 let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
-                let view =
-                    safetensors::tensor::TensorView::new(safetensors::Dtype::F32, shape.clone(), bytes)
-                        .expect("fixture tensor view is well-formed");
+                let view = safetensors::tensor::TensorView::new(
+                    safetensors::Dtype::F32,
+                    shape.clone(),
+                    bytes,
+                )
+                .expect("fixture tensor view is well-formed");
                 (name.clone(), view)
             })
             .collect();
@@ -455,7 +468,10 @@ mod tests {
         // `weight_loader.list_tensors()` on whatever `auto_create_loader`
         // handed back and reported "success" even when nothing existed.
         let result = find_checkpoint_path("/nonexistent/path/that/should/not/exist/12345");
-        assert!(result.is_ok(), "a missing path is not an error, just 'nothing found'");
+        assert!(
+            result.is_ok(),
+            "a missing path is not an error, just 'nothing found'"
+        );
         assert!(result.unwrap().is_none());
     }
 
@@ -501,7 +517,10 @@ mod tests {
 
         let result = find_checkpoint_path(dir.to_str().unwrap());
 
-        assert!(result.is_err(), "an unrelated directory must be a hard error, not Ok(None)");
+        assert!(
+            result.is_err(),
+            "an unrelated directory must be a hard error, not Ok(None)"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -532,8 +551,14 @@ mod tests {
         // The old stub always emitted a BERT-shaped document; a real GPT-2
         // config with an unusual field value proves this reads real content
         // rather than the hardcoded fallback.
-        assert!(result.contains("999"), "expected the real n_embd value, got: {result}");
-        assert!(!result.contains("\"bert\""), "must not silently substitute the old BERT stub");
+        assert!(
+            result.contains("999"),
+            "expected the real n_embd value, got: {result}"
+        );
+        assert!(
+            !result.contains("\"bert\""),
+            "must not silently substitute the old BERT stub"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -544,7 +569,10 @@ mod tests {
         let mut model = BertModel::new(tiny_bert_config()).expect("model construction succeeds");
         let loaded = load_pretrained_weights(&mut model, "/nonexistent/model/path/abc")
             .expect("a missing checkpoint is not an error");
-        assert!(!loaded, "no checkpoint present must report false, not fabricate success");
+        assert!(
+            !loaded,
+            "no checkpoint present must report false, not fabricate success"
+        );
     }
 
     #[test]
@@ -590,8 +618,9 @@ mod tests {
         // actually needs is absent.
         let bytes = ramp(4, 0.0);
         let byte_data = safetensors_f32_bytes(&bytes);
-        let view = safetensors::tensor::TensorView::new(safetensors::Dtype::F32, vec![4], &byte_data)
-            .expect("fixture view is well-formed");
+        let view =
+            safetensors::tensor::TensorView::new(safetensors::Dtype::F32, vec![4], &byte_data)
+                .expect("fixture view is well-formed");
         let incomplete = safetensors::serialize([("irrelevant.tensor".to_string(), view)], None)
             .expect("fixture serialises");
         let checkpoint_path = write_temp_file("incomplete_ckpt.safetensors", &incomplete);
@@ -599,7 +628,10 @@ mod tests {
         let mut model = BertModel::new(config).expect("model construction succeeds");
         let result = load_pretrained_weights(&mut model, checkpoint_path.to_str().unwrap());
 
-        assert!(result.is_err(), "a checkpoint missing required tensors must be a hard error");
+        assert!(
+            result.is_err(),
+            "a checkpoint missing required tensors must be a hard error"
+        );
         std::fs::remove_file(&checkpoint_path).ok();
     }
 
@@ -611,7 +643,10 @@ mod tests {
         // failure and continued as if nothing had happened.
         let err = runtime_error("simulated checkpoint failure".to_string());
         let result = report_weight_loading_impl(Err(err), "some/model/path");
-        assert!(result.is_err(), "a real loading failure must surface as an error to Python");
+        assert!(
+            result.is_err(),
+            "a real loading failure must surface as an error to Python"
+        );
         assert!(result.unwrap_err().contains("simulated checkpoint failure"));
     }
 
@@ -644,7 +679,8 @@ mod tests {
         assert_eq!(count, 1);
 
         let file_bytes = std::fs::read(&out_path).expect("file exists");
-        let parsed = safetensors::SafeTensors::deserialize(&file_bytes).expect("real safetensors reader parses it");
+        let parsed = safetensors::SafeTensors::deserialize(&file_bytes)
+            .expect("real safetensors reader parses it");
         let view = parsed.tensor("probe.weight").expect("tensor is present under its name");
         assert_eq!(view.shape(), &[hidden]);
 
@@ -677,7 +713,10 @@ mod tests {
 
         let result = save_pretrained_impl(&model, dir.to_str().unwrap(), "RwkvModel");
 
-        assert!(result.is_err(), "a model with no exportable tensors must refuse to save");
+        assert!(
+            result.is_err(),
+            "a model with no exportable tensors must refuse to save"
+        );
         assert!(
             !dir.exists(),
             "nothing should be written to disk when there is nothing real to export"
@@ -697,8 +736,8 @@ mod tests {
             line!()
         ));
 
-        let tensor_count =
-            save_pretrained_impl(&model, dir.to_str().unwrap(), "BertModel").expect("save succeeds");
+        let tensor_count = save_pretrained_impl(&model, dir.to_str().unwrap(), "BertModel")
+            .expect("save succeeds");
         assert!(tensor_count > 0);
 
         let config_path = dir.join("config.json");
@@ -744,7 +783,8 @@ mod tests {
         save_pretrained_impl(&source_model, dir.to_str().unwrap(), "BertModel")
             .expect("saving the loaded model succeeds");
 
-        let mut reloaded_model = BertModel::new(config.clone()).expect("model construction succeeds");
+        let mut reloaded_model =
+            BertModel::new(config.clone()).expect("model construction succeeds");
         let reloaded = load_pretrained_weights(
             &mut reloaded_model,
             dir.join("model.safetensors").to_str().unwrap(),

@@ -1,8 +1,8 @@
-use scirs2_numpy::{PyArray, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use scirs2_core::ndarray::ArrayD;
+use scirs2_numpy::{PyArray, PyArrayMethods};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -221,8 +221,10 @@ impl PerformanceProfiler {
                 Ok(exp_vals.mapv(|x| x / sum))
             },
             "relu" => Ok(array.mapv(|x| x.max(0.0))),
-            "gelu" => Ok(array
-                .mapv(|x| 0.5 * x * (1.0 + (0.797_884_6 * (x + 0.044715 * x.powi(3))).tanh()))),
+            "gelu" => {
+                Ok(array
+                    .mapv(|x| 0.5 * x * (1.0 + (0.797_884_6 * (x + 0.044715 * x.powi(3))).tanh())))
+            },
             "exp" => Ok(array.mapv(|x| x.exp())),
             "log" => Ok(array.mapv(|x| x.ln())),
             "sqrt" => Ok(array.mapv(|x| x.sqrt())),

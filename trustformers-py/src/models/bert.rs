@@ -34,7 +34,7 @@ impl PyBertModel {
     pub fn new(
         py: Python<'_>,
         config: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, PyPreTrainedModel)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let bert_config = if let Some(cfg) = config {
             // Parse config from dict
             parse_bert_config(cfg)?
@@ -47,12 +47,10 @@ impl PyBertModel {
 
         let config_dict = config_to_dict(py, &bert_config)?;
 
-        Ok((
-            PyBertModel { inner: model },
-            PyPreTrainedModel {
-                config: config_dict.into(),
-            },
-        ))
+        Ok(PyClassInitializer::from(PyPreTrainedModel {
+            config: config_dict.into(),
+        })
+        .add_subclass(PyBertModel { inner: model }))
     }
 
     /// Load from pretrained model
@@ -107,12 +105,10 @@ impl PyBertModel {
 
         Py::new(
             py,
-            (
-                PyBertModel { inner: model },
-                PyPreTrainedModel {
-                    config: config_dict.into(),
-                },
-            ),
+            PyClassInitializer::from(PyPreTrainedModel {
+                config: config_dict.into(),
+            })
+            .add_subclass(PyBertModel { inner: model }),
         )
     }
 

@@ -30,4 +30,6 @@ pub use llama::PyLlamaModel;
 pub use mamba::PyMambaModel;
 pub use rwkv::PyRwkvModel;
 pub use t5::PyT5Model;
-pub use tasks::{PyBertForQuestionAnswering, PyBertForSequenceClassification, PyBertForTokenClassification};
+pub use tasks::{
+    PyBertForQuestionAnswering, PyBertForSequenceClassification, PyBertForTokenClassification,
+};

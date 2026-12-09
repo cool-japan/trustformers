@@ -113,7 +113,9 @@ fn per_token_predictions(
         .last()
         .ok_or_else(|| runtime_error("logits tensor has no dimensions".to_string()))?;
     if num_labels == 0 {
-        return Err(runtime_error("logits tensor has an empty label axis".to_string()));
+        return Err(runtime_error(
+            "logits tensor has an empty label axis".to_string(),
+        ));
     }
     if num_labels != labels.len() {
         return Err(runtime_error(format!(
@@ -226,7 +228,13 @@ pub(crate) fn aggregate_entities_simple(
             },
             _ => {
                 close(open.take(), &mut entities)?;
-                open = Some(Open { tag, score_sum: score, count: 1, start, end });
+                open = Some(Open {
+                    tag,
+                    score_sum: score,
+                    count: 1,
+                    start,
+                    end,
+                });
             },
         }
     }
@@ -282,7 +290,9 @@ pub(crate) fn extract_answer(
         )));
     }
     if max_answer_len == 0 {
-        return Err(runtime_error("max_answer_len must be at least 1".to_string()));
+        return Err(runtime_error(
+            "max_answer_len must be at least 1".to_string(),
+        ));
     }
 
     let start_probs = softmax(&start_row)?;
@@ -527,7 +537,10 @@ mod tests {
         assert_eq!(entities[0].word, "New York");
         assert_eq!(entities[0].start, 0);
         assert_eq!(entities[0].end, 8);
-        assert!(entities[0].score > 0.9, "confident predictions should score high");
+        assert!(
+            entities[0].score > 0.9,
+            "confident predictions should score high"
+        );
     }
 
     /// Two separate entities of different types must not merge, and the gap
@@ -592,13 +605,9 @@ mod tests {
         let base_entities =
             aggregate_entities_simple(&logits(&[1, 5, 2], base), &offsets, text, &label_names)
                 .expect("aggregates");
-        let tampered_entities = aggregate_entities_simple(
-            &logits(&[1, 5, 2], tampered),
-            &offsets,
-            text,
-            &label_names,
-        )
-        .expect("aggregates");
+        let tampered_entities =
+            aggregate_entities_simple(&logits(&[1, 5, 2], tampered), &offsets, text, &label_names)
+                .expect("aggregates");
 
         assert!(base_entities.is_empty());
         assert_eq!(tampered_entities.len(), 1);
@@ -643,7 +652,10 @@ mod tests {
         let entities =
             aggregate_entities_simple(&logits, &offsets, text, &label_names).expect("aggregates");
         assert_eq!(entities.len(), 1);
-        assert_eq!(entities[0].word, "café", "must recover the exact multi-byte surface text");
+        assert_eq!(
+            entities[0].word, "café",
+            "must recover the exact multi-byte surface text"
+        );
         assert_eq!(entities[0].start, cafe_start);
         assert_eq!(entities[0].end, cafe_end);
         // The core assertion: the span width is café's 5-byte UTF-8 length,
@@ -711,9 +723,8 @@ mod tests {
         // Move the confident start/end to index 3 ("yellow") instead.
         let tampered_start = logits(&[4], vec![-9.0, -9.0, -9.0, 9.0]);
         let tampered_end = logits(&[4], vec![-9.0, -9.0, -9.0, 9.0]);
-        let tampered =
-            extract_answer(&tampered_start, &tampered_end, &offsets, 0..4, text, 10)
-                .expect("extracts a span");
+        let tampered = extract_answer(&tampered_start, &tampered_end, &offsets, 0..4, text, 10)
+            .expect("extracts a span");
         assert_eq!(tampered.answer, "yellow");
         assert_ne!(original.answer, tampered.answer);
     }
@@ -753,7 +764,10 @@ mod tests {
 
         let unbounded = extract_answer(&start_logits, &end_logits, &offsets, 0..5, text, 5)
             .expect("extracts a span");
-        assert_eq!(unbounded.answer, "a b c d e", "unbounded, the wide span wins");
+        assert_eq!(
+            unbounded.answer, "a b c d e",
+            "unbounded, the wide span wins"
+        );
 
         // With max_answer_len=1, only single-token (start == end) spans are
         // considered at all -- the wide span is structurally unreachable,

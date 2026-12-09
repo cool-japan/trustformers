@@ -295,7 +295,10 @@ mod tests {
             generate_with_gpt2(&model, &prompt, &greedy(8)).expect("greedy decoding succeeds");
         let sequence = &sequences[0];
         assert_eq!(&sequence[..prompt.len()], prompt.as_slice());
-        assert!(sequence.len() > prompt.len(), "at least one token is generated");
+        assert!(
+            sequence.len() > prompt.len(),
+            "at least one token is generated"
+        );
         assert!(sequence.len() <= 8, "max_length is never exceeded");
         assert!(
             sequence.len() == 8 || sequence.last() == Some(&(eos as usize)),

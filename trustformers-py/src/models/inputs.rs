@@ -26,18 +26,14 @@ use trustformers_core::traits::TokenizedInput;
 ///
 /// `I64` tensors are read directly rather than through `to_vec_f32`, whose
 /// `i64 -> f32` step silently rounds any value above 2^24.
-fn exact_non_negative_values(
-    tensor: &Tensor,
-    what: &str,
-) -> Result<Vec<u64>, TrustformersError> {
+fn exact_non_negative_values(tensor: &Tensor, what: &str) -> Result<Vec<u64>, TrustformersError> {
     let raw: Vec<f64> = match tensor {
         Tensor::I64(array) => {
             return array
                 .iter()
                 .map(|&value| {
-                    u64::try_from(value).map_err(|_| {
-                        runtime_error(format!("{what} value {value} is negative"))
-                    })
+                    u64::try_from(value)
+                        .map_err(|_| runtime_error(format!("{what} value {value} is negative")))
                 })
                 .collect();
         },
@@ -215,9 +211,8 @@ mod tests {
     /// 1-element mask for 4 tokens (and a 0-D tensor panicked outright).
     #[test]
     fn mask_length_follows_tokens_not_the_first_axis() {
-        let input =
-            tokenized_input_from_parts(&i64_tensor(&[1, 4], vec![1, 2, 3, 4]), None, None)
-                .expect("valid ids");
+        let input = tokenized_input_from_parts(&i64_tensor(&[1, 4], vec![1, 2, 3, 4]), None, None)
+            .expect("valid ids");
         assert_eq!(input.attention_mask.len(), 4);
     }
 
@@ -251,7 +246,10 @@ mod tests {
             Some(&i64_tensor(&[2], vec![1, 7])),
             None,
         );
-        assert!(result.is_err(), "mask values other than 0/1 must be rejected");
+        assert!(
+            result.is_err(),
+            "mask values other than 0/1 must be rejected"
+        );
     }
 
     #[test]
@@ -292,8 +290,8 @@ mod tests {
     #[test]
     fn reads_large_i64_ids_exactly() {
         let id = 16_777_217i64; // 2^24 + 1, not representable in f32
-        let input = tokenized_input_from_parts(&i64_tensor(&[1], vec![id]), None, None)
-            .expect("valid id");
+        let input =
+            tokenized_input_from_parts(&i64_tensor(&[1], vec![id]), None, None).expect("valid id");
         assert_eq!(input.input_ids, vec![16_777_217u32]);
     }
 

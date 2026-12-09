@@ -282,7 +282,7 @@ rmp-serde = "1.3"
 # NOTE: `numpy = "0.29"` used to be declared here with no consumer anywhere in the
 # workspace (trustformers-py is excluded from the workspace and binds NumPy through
 # `scirs2-numpy`). Removed so every entry in this table has a real user.
-pyo3 = "0.29"
+pyo3 = "0.30"
 
 # Additional core dependencies
 oxicode = { version = "0.2.6", features = ["serde"] }

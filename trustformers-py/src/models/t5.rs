@@ -4,8 +4,7 @@
 
 use super::base::PyPreTrainedModel;
 use super::weights::{
-    load_config_from_hub, load_pretrained_weights, report_weight_loading,
-    save_pretrained_for_model,
+    load_config_from_hub, load_pretrained_weights, report_weight_loading, save_pretrained_for_model,
 };
 use crate::config_utils::{parse_t5_config, t5_config_to_dict};
 use crate::tensor::PyTensor;
@@ -34,7 +33,7 @@ impl PyT5Model {
     pub fn new(
         py: Python<'_>,
         config: Option<&Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, PyPreTrainedModel)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let t5_config =
             if let Some(cfg) = config { parse_t5_config(cfg)? } else { T5Config::default() };
 
@@ -43,12 +42,10 @@ impl PyT5Model {
 
         let config_dict = t5_config_to_dict(py, &t5_config)?;
 
-        Ok((
-            PyT5Model { inner: model },
-            PyPreTrainedModel {
-                config: config_dict.into(),
-            },
-        ))
+        Ok(PyClassInitializer::from(PyPreTrainedModel {
+            config: config_dict.into(),
+        })
+        .add_subclass(PyT5Model { inner: model }))
     }
 
     /// Load a pretrained T5 model from HuggingFace Hub
@@ -97,12 +94,10 @@ impl PyT5Model {
 
         Py::new(
             py,
-            (
-                PyT5Model { inner: model },
-                PyPreTrainedModel {
-                    config: config_dict.into(),
-                },
-            ),
+            PyClassInitializer::from(PyPreTrainedModel {
+                config: config_dict.into(),
+            })
+            .add_subclass(PyT5Model { inner: model }),
         )
     }
 

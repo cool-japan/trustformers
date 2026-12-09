@@ -3,12 +3,12 @@
 #![allow(clippy::result_large_err, clippy::excessive_nesting)]
 
 use crate::errors::{TrustformersPyError, TrustformersPyResult};
-use scirs2_numpy::{PyArray, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use scirs2_core::ndarray::{self as ndarray, ArrayD, Axis, Dimension, IxDyn};
 use scirs2_core::parallel_ops::*; // SciRS2 Integration Policy - replaces rayon
+use scirs2_numpy::{PyArray, PyArrayMethods};
 use trustformers_core::quantization::{
     QuantizationConfig, QuantizationScheme, QuantizedTensor, Quantizer,
 };
@@ -560,10 +560,9 @@ impl PyTensorOptimized {
         normalized_shape: Vec<usize>,
     ) -> PyResult<Py<PyAny>> {
         let input_array = input.try_readonly()?.as_array().to_owned();
-        let weight_array = weight
-            .and_then(|w| w.try_readonly().ok().map(|r| r.as_array().to_owned()));
-        let bias_array = bias
-            .and_then(|b| b.try_readonly().ok().map(|r| r.as_array().to_owned()));
+        let weight_array =
+            weight.and_then(|w| w.try_readonly().ok().map(|r| r.as_array().to_owned()));
+        let bias_array = bias.and_then(|b| b.try_readonly().ok().map(|r| r.as_array().to_owned()));
 
         let result = TensorOptimizer::layer_norm(
             &input_array,
@@ -597,8 +596,7 @@ impl PyTensorOptimized {
         let query_array = query.try_readonly()?.as_array().to_owned();
         let key_array = key.try_readonly()?.as_array().to_owned();
         let value_array = value.try_readonly()?.as_array().to_owned();
-        let mask_array = mask
-            .and_then(|m| m.try_readonly().ok().map(|r| r.as_array().to_owned()));
+        let mask_array = mask.and_then(|m| m.try_readonly().ok().map(|r| r.as_array().to_owned()));
 
         let result = TensorOptimizer::scaled_dot_product_attention(
             &query_array,
@@ -986,7 +984,9 @@ impl PyTensorOptimized {
                 "Input tensors must have the same shape",
             ));
         }
-        let result = ndarray::Zip::from(&array1).and(&array2).map_collect(|&a: &f32, &b: &f32| a.max(b));
+        let result = ndarray::Zip::from(&array1)
+            .and(&array2)
+            .map_collect(|&a: &f32, &b: &f32| a.max(b));
         let result_shape = result.shape();
         let result_data: Vec<f32> = result.iter().cloned().collect();
         let py_array = PyArray::from_vec(py, result_data).reshape(result_shape)?;
@@ -1007,7 +1007,9 @@ impl PyTensorOptimized {
                 "Input tensors must have the same shape",
             ));
         }
-        let result = ndarray::Zip::from(&array1).and(&array2).map_collect(|&a: &f32, &b: &f32| a.min(b));
+        let result = ndarray::Zip::from(&array1)
+            .and(&array2)
+            .map_collect(|&a: &f32, &b: &f32| a.min(b));
         let result_shape = result.shape();
         let result_data: Vec<f32> = result.iter().cloned().collect();
         let py_array = PyArray::from_vec(py, result_data).reshape(result_shape)?;
@@ -1288,12 +1290,15 @@ impl PyTensorOptimized {
                     let compression_ratio = original_size as f32 / quantized_size as f32;
 
                     // Calculate MSE between original and dequantized
-                    let original_data = tensor_core
-                        .to_vec_f32()
-                        .map_err(|e| PyValueError::new_err(format!("Failed to convert tensor to vec: {}", e)))?;
-                    let dequantized_data = dequantized
-                        .to_vec_f32()
-                        .map_err(|e| PyValueError::new_err(format!("Failed to convert dequantized tensor to vec: {}", e)))?;
+                    let original_data = tensor_core.to_vec_f32().map_err(|e| {
+                        PyValueError::new_err(format!("Failed to convert tensor to vec: {}", e))
+                    })?;
+                    let dequantized_data = dequantized.to_vec_f32().map_err(|e| {
+                        PyValueError::new_err(format!(
+                            "Failed to convert dequantized tensor to vec: {}",
+                            e
+                        ))
+                    })?;
 
                     let mse = original_data
                         .iter()
@@ -1647,13 +1652,14 @@ impl PyTensorOptimized {
             ));
         }
 
-        let result = ndarray::Zip::from(&array).and(&mask_array).map_collect(|&x: &f32, &m: &f32| {
-            if m != 0.0 {
-                value
-            } else {
-                x
-            }
-        });
+        let result =
+            ndarray::Zip::from(&array).and(&mask_array).map_collect(|&x: &f32, &m: &f32| {
+                if m != 0.0 {
+                    value
+                } else {
+                    x
+                }
+            });
 
         let result_shape = result.shape();
         let result_data: Vec<f32> = result.iter().cloned().collect();
@@ -1956,12 +1962,14 @@ mod tests {
 
     #[test]
     fn test_optimized_matmul() {
-        let a = ArrayD::from_shape_vec(IxDyn(&[2, 3]), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).expect("operation failed in test");
-        let b = ArrayD::from_shape_vec(IxDyn(&[3, 2]), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).expect("operation failed in test");
+        let a = ArrayD::from_shape_vec(IxDyn(&[2, 3]), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+            .expect("operation failed in test");
+        let b = ArrayD::from_shape_vec(IxDyn(&[3, 2]), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+            .expect("operation failed in test");
 
         let result = TensorOptimizer::optimized_matmul(&a, &b).expect("tensor operation failed");
-        let expected =
-            ArrayD::from_shape_vec(IxDyn(&[2, 2]), vec![22.0, 28.0, 49.0, 64.0]).expect("operation failed in test");
+        let expected = ArrayD::from_shape_vec(IxDyn(&[2, 2]), vec![22.0, 28.0, 49.0, 64.0])
+            .expect("operation failed in test");
 
         assert_eq!(result.shape(), expected.shape());
         for (r, e) in result.iter().zip(expected.iter()) {
@@ -1971,9 +1979,10 @@ mod tests {
 
     #[test]
     fn test_stable_softmax() {
-        let tensor =
-            ArrayD::from_shape_vec(IxDyn(&[2, 3]), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).expect("operation failed in test");
-        let result = TensorOptimizer::stable_softmax(&tensor, Some(1)).expect("tensor operation failed");
+        let tensor = ArrayD::from_shape_vec(IxDyn(&[2, 3]), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+            .expect("operation failed in test");
+        let result =
+            TensorOptimizer::stable_softmax(&tensor, Some(1)).expect("tensor operation failed");
 
         // Check that each row sums to approximately 1.0
         for row in result.axis_iter(Axis(0)) {

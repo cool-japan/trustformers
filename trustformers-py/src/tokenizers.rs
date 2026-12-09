@@ -12,9 +12,7 @@ type PyObject = Py<PyAny>;
 fn write_tokenizer_files(save_directory: &str, files: &[(&str, String)]) -> PyResult<()> {
     let save_path = Path::new(save_directory);
     std::fs::create_dir_all(save_path).map_err(|e| {
-        pyo3::exceptions::PyIOError::new_err(format!(
-            "Failed to create {save_directory}: {e}"
-        ))
+        pyo3::exceptions::PyIOError::new_err(format!("Failed to create {save_directory}: {e}"))
     })?;
     for (name, contents) in files {
         let path = save_path.join(name);
@@ -46,11 +44,7 @@ fn tokenizer_json(value: &serde_json::Value) -> PyResult<String> {
 /// no matter how complete the local checkpoint directory was.
 fn find_local_tokenizer_file(model_name_or_path: &str, filename: &str) -> Option<PathBuf> {
     let path = Path::new(model_name_or_path);
-    let candidate = if path.is_dir() {
-        path.join(filename)
-    } else {
-        path.parent()?.join(filename)
-    };
+    let candidate = if path.is_dir() { path.join(filename) } else { path.parent()?.join(filename) };
     candidate.is_file().then_some(candidate)
 }
 
@@ -471,7 +465,7 @@ impl PyWordPieceTokenizer {
     pub fn new(
         vocab: Option<HashMap<String, usize>>,
         do_lower_case: bool,
-    ) -> PyResult<(Self, PyPreTrainedTokenizer)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let vocab = vocab.unwrap_or_else(|| {
             let mut v = HashMap::new();
             v.insert("[PAD]".to_string(), 0);
@@ -501,7 +495,7 @@ impl PyWordPieceTokenizer {
             mask_token_id: 4,
         };
 
-        Ok((PyWordPieceTokenizer { inner: tokenizer }, base))
+        Ok(PyClassInitializer::from(base).add_subclass(PyWordPieceTokenizer { inner: tokenizer }))
     }
 
     /// Load a WordPiece tokenizer from a local model directory.
@@ -554,10 +548,7 @@ impl PyWordPieceTokenizer {
         let config = match find_local_tokenizer_file(model_name_or_path, "tokenizer_config.json") {
             Some(path) => Some(
                 serde_json::from_str::<serde_json::Value>(&read(&path)?).map_err(|e| {
-                    PyValueError::new_err(format!(
-                        "Failed to parse {}: {e}",
-                        path.display()
-                    ))
+                    PyValueError::new_err(format!("Failed to parse {}: {e}", path.display()))
                 })?,
             ),
             None => None,
@@ -597,7 +588,10 @@ impl PyWordPieceTokenizer {
             .unwrap_or(true);
 
         let tokenizer = WordPieceTokenizer::new(vocab, do_lower_case);
-        Py::new(py, (PyWordPieceTokenizer { inner: tokenizer }, base))
+        Py::new(
+            py,
+            PyClassInitializer::from(base).add_subclass(PyWordPieceTokenizer { inner: tokenizer }),
+        )
     }
 
     /// Tokenize text
@@ -698,7 +692,13 @@ impl PyWordPieceTokenizer {
     ) -> PyResult<PyObject> {
         // Encoding options are accepted for HF API parity; the underlying tokenizer
         // applies its configured defaults.
-        let _ = (add_special_tokens, max_length, padding, truncation, return_tensors);
+        let _ = (
+            add_special_tokens,
+            max_length,
+            padding,
+            truncation,
+            return_tensors,
+        );
         // One call per text (there is no dedicated batch-encode primitive on
         // the wrapped tokenizer), routed per item through `wordpiece_batch_item`.
         let mut outputs = Vec::new();
@@ -879,12 +879,9 @@ impl PyBPETokenizer {
     pub fn new(
         vocab: Option<HashMap<String, usize>>,
         merges: Option<Vec<(String, String)>>,
-    ) -> PyResult<(Self, PyPreTrainedTokenizer)> {
-        let vocab: HashMap<String, u32> = vocab
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(k, v)| (k, v as u32))
-            .collect();
+    ) -> PyResult<PyClassInitializer<Self>> {
+        let vocab: HashMap<String, u32> =
+            vocab.unwrap_or_default().into_iter().map(|(k, v)| (k, v as u32)).collect();
         let merges = merges.unwrap_or_default();
 
         let tokenizer = BPETokenizer::new(vocab, merges);
@@ -902,7 +899,7 @@ impl PyBPETokenizer {
             mask_token_id: 4,
         };
 
-        Ok((PyBPETokenizer { inner: tokenizer }, base))
+        Ok(PyClassInitializer::from(base).add_subclass(PyBPETokenizer { inner: tokenizer }))
     }
 
     /// Load a BPE tokenizer from a local model directory.
@@ -937,8 +934,8 @@ impl PyBPETokenizer {
             })
         };
 
-        let vocab = parse_vocab_json(&read(&require("vocab.json")?)?)
-            .map_err(PyValueError::new_err)?;
+        let vocab =
+            parse_vocab_json(&read(&require("vocab.json")?)?).map_err(PyValueError::new_err)?;
         if vocab.is_empty() {
             return Err(PyValueError::new_err(format!(
                 "the vocab.json for '{model_name_or_path}' is empty"
@@ -993,12 +990,9 @@ impl PyBPETokenizer {
 
         Py::new(
             py,
-            (
-                PyBPETokenizer {
-                    inner: BPETokenizer::new(vocab, merges),
-                },
-                base,
-            ),
+            PyClassInitializer::from(base).add_subclass(PyBPETokenizer {
+                inner: BPETokenizer::new(vocab, merges),
+            }),
         )
     }
 
@@ -1203,10 +1197,7 @@ mod local_asset_tests {
     fn finds_an_asset_in_a_model_directory() {
         let dir = temp_dir("find-dir");
         fs::write(dir.join("vocab.txt"), "[PAD]\n").expect("write vocab");
-        let found = find_local_tokenizer_file(
-            dir.to_str().expect("utf-8 temp path"),
-            "vocab.txt",
-        );
+        let found = find_local_tokenizer_file(dir.to_str().expect("utf-8 temp path"), "vocab.txt");
         assert_eq!(found.as_deref(), Some(dir.join("vocab.txt").as_path()));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1217,10 +1208,8 @@ mod local_asset_tests {
         fs::write(dir.join("vocab.txt"), "[PAD]\n").expect("write vocab");
         fs::write(dir.join("config.json"), "{}").expect("write config");
         let config = dir.join("config.json");
-        let found = find_local_tokenizer_file(
-            config.to_str().expect("utf-8 temp path"),
-            "vocab.txt",
-        );
+        let found =
+            find_local_tokenizer_file(config.to_str().expect("utf-8 temp path"), "vocab.txt");
         assert_eq!(found.as_deref(), Some(dir.join("vocab.txt").as_path()));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1397,8 +1386,8 @@ mod local_asset_tests {
         ];
         let tokenizer = BPETokenizer::new(vocab.clone(), merges.clone());
 
-        let vocab_body = serde_json::to_string_pretty(tokenizer.get_vocab_map())
-            .expect("vocab map serializes");
+        let vocab_body =
+            serde_json::to_string_pretty(tokenizer.get_vocab_map()).expect("vocab map serializes");
         assert_eq!(
             parse_vocab_json(&vocab_body).expect("saved vocab.json is readable"),
             vocab
@@ -1421,8 +1410,14 @@ mod local_asset_tests {
             mask: "<mask>".to_string(),
         };
         let json = special_tokens_map_json(&special);
-        assert_eq!(json.get("pad_token").and_then(|v| v.as_str()), Some("<pad>"));
-        assert_eq!(json.get("mask_token").and_then(|v| v.as_str()), Some("<mask>"));
+        assert_eq!(
+            json.get("pad_token").and_then(|v| v.as_str()),
+            Some("<pad>")
+        );
+        assert_eq!(
+            json.get("mask_token").and_then(|v| v.as_str()),
+            Some("<mask>")
+        );
         // The saved map must be readable back by the config reader.
         let reloaded = special_tokens_from_config(Some(&json));
         assert_eq!(reloaded.pad, "<pad>");
@@ -1515,7 +1510,10 @@ mod pair_encoding_tests {
         );
         let sep_id = tokenizer.token_to_id("[SEP]").expect("[SEP] is in the fixture vocab");
         let sep_count = output.input_ids.iter().filter(|&&id| id == sep_id).count();
-        assert_eq!(sep_count, 2, "[CLS] A [SEP] B [SEP] has exactly two [SEP] tokens");
+        assert_eq!(
+            sep_count, 2,
+            "[CLS] A [SEP] B [SEP] has exactly two [SEP] tokens"
+        );
     }
 
     // ---- bpe_pair_encoding ----
@@ -1543,7 +1541,11 @@ mod pair_encoding_tests {
         // <bos> h i <eos> <eos> h i <eos>: 8 ids, the boundary token at
         // exactly 4 of them (positions 0, 3, 4, 7).
         assert_eq!(output.input_ids.len(), 8, "{:?}", output.input_ids);
-        assert_eq!(output.input_ids.first(), Some(&eot_id), "must start with bos");
+        assert_eq!(
+            output.input_ids.first(),
+            Some(&eot_id),
+            "must start with bos"
+        );
         assert_eq!(output.input_ids.last(), Some(&eot_id), "must end with eos");
         let boundary_count = output.input_ids.iter().filter(|&&id| id == eot_id).count();
         assert_eq!(
@@ -1582,7 +1584,10 @@ mod pair_encoding_tests {
         let tokenizer = bpe_fixture_missing_eot_from_vocab();
         let err = bpe_pair_encoding(&tokenizer, "h", "h")
             .expect_err("a vocabulary with no bos/eos token must error, not fabricate an id");
-        assert!(err.contains("<|endoftext|>"), "error must name the missing token: {err}");
+        assert!(
+            err.contains("<|endoftext|>"),
+            "error must name the missing token: {err}"
+        );
     }
 
     /// Different second sequences must produce different encodings -- proves
@@ -1675,8 +1680,14 @@ mod pair_encoding_tests {
         // Positions 8..=13 are the second segment (bos=0, café=1..=5,
         // eos,eos=6,7, 北京=8..=13, eos=14).
         let second_segment = &offsets[8..14];
-        assert_eq!(text2.get(second_segment[0].0..second_segment[0].1), Some("北"));
-        assert_eq!(text2.get(second_segment[3].0..second_segment[3].1), Some("京"));
+        assert_eq!(
+            text2.get(second_segment[0].0..second_segment[0].1),
+            Some("北")
+        );
+        assert_eq!(
+            text2.get(second_segment[3].0..second_segment[3].1),
+            Some("京")
+        );
 
         let bogus_shift = text.len(); // what a combined-coordinate-space bug would add
         assert!(
@@ -1724,7 +1735,10 @@ mod text_pair_tests {
         });
         match outcome {
             Ok(result) => {
-                assert_eq!(result, Err("text_pair must be a string when text is a string"))
+                assert_eq!(
+                    result,
+                    Err("text_pair must be a string when text is a string")
+                )
             },
             Err(_) => panic!("resolve_single_text_pair must return an Err, not unwind via panic!"),
         }
@@ -1743,7 +1757,10 @@ mod text_pair_tests {
             "b".to_string(),
             "c".to_string(),
         ])));
-        assert_eq!(result, Ok(Some(vec![Some("b".to_string()), Some("c".to_string())])));
+        assert_eq!(
+            result,
+            Ok(Some(vec![Some("b".to_string()), Some("c".to_string())]))
+        );
     }
 
     #[test]

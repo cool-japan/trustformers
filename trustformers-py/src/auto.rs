@@ -191,7 +191,12 @@ mod auto_model_for_task_tests {
 
     #[test]
     fn bert_family_checkpoints_are_accepted() {
-        for name in ["bert-base-uncased", "roberta-large", "distilbert-base", "deberta-v3-base"] {
+        for name in [
+            "bert-base-uncased",
+            "roberta-large",
+            "distilbert-base",
+            "deberta-v3-base",
+        ] {
             assert!(
                 bert_family_gap_message(
                     name,
@@ -211,13 +216,22 @@ mod auto_model_for_task_tests {
     /// It must now be a structured refusal instead.
     #[test]
     fn non_bert_checkpoints_are_refused_not_silently_mislabeled() {
-        for name in ["gpt2-medium", "t5-base", "meta-llama/Llama-2-7b", "mamba-130m", "RWKV-4-169m"] {
+        for name in [
+            "gpt2-medium",
+            "t5-base",
+            "meta-llama/Llama-2-7b",
+            "mamba-130m",
+            "RWKV-4-169m",
+        ] {
             let message = bert_family_gap_message(
                 name,
                 "AutoModelForQuestionAnswering",
                 "BertForQuestionAnswering",
             );
-            assert!(message.is_some(), "'{name}' must be refused, not silently mislabeled");
+            assert!(
+                message.is_some(),
+                "'{name}' must be refused, not silently mislabeled"
+            );
         }
     }
 
@@ -231,7 +245,10 @@ mod auto_model_for_task_tests {
             "BertForTokenClassification",
         )
         .expect("gpt2 is not BERT-family");
-        assert!(message.contains("gpt2"), "message must name the inferred type: {message}");
+        assert!(
+            message.contains("gpt2"),
+            "message must name the inferred type: {message}"
+        );
         assert!(
             message.contains("BertForTokenClassification"),
             "message must name the missing wrapper: {message}"
@@ -244,22 +261,18 @@ mod auto_model_for_task_tests {
     /// tested there instead).
     #[test]
     fn require_bert_family_checkpoint_ok_err_matches_the_pure_function() {
-        assert!(
-            require_bert_family_checkpoint(
-                "bert-base-uncased",
-                "AutoModelForSequenceClassification",
-                "BertForSequenceClassification"
-            )
-            .is_ok()
-        );
-        assert!(
-            require_bert_family_checkpoint(
-                "gpt2",
-                "AutoModelForSequenceClassification",
-                "BertForSequenceClassification"
-            )
-            .is_err()
-        );
+        assert!(require_bert_family_checkpoint(
+            "bert-base-uncased",
+            "AutoModelForSequenceClassification",
+            "BertForSequenceClassification"
+        )
+        .is_ok());
+        assert!(require_bert_family_checkpoint(
+            "gpt2",
+            "AutoModelForSequenceClassification",
+            "BertForSequenceClassification"
+        )
+        .is_err());
     }
 
     #[test]
@@ -267,7 +280,9 @@ mod auto_model_for_task_tests {
         for name in ["bert", "roberta", "distilbert", "deberta"] {
             assert!(is_bert_family(name), "'{name}' must be BERT-family");
         }
-        for name in ["gpt2", "t5", "llama", "rwkv", "mamba", "gpt-j", "mistral", ""] {
+        for name in [
+            "gpt2", "t5", "llama", "rwkv", "mamba", "gpt-j", "mistral", "",
+        ] {
             assert!(!is_bert_family(name), "'{name}' must not be BERT-family");
         }
     }
@@ -308,16 +323,12 @@ impl PyAutoTokenizer {
         // Under those tokenizers every real word encodes to `[UNK]`, so anything
         // downstream (generation, classification) was operating on noise.
         match tokenizer_type.as_str() {
-            "wordpiece" => PyWordPieceTokenizer::from_pretrained(
-                py,
-                pretrained_model_name_or_path,
-                None,
-            )?
-            .into_py_any(py),
-            "bpe" => {
-                PyBPETokenizer::from_pretrained(py, pretrained_model_name_or_path, None)?
+            "wordpiece" => {
+                PyWordPieceTokenizer::from_pretrained(py, pretrained_model_name_or_path, None)?
                     .into_py_any(py)
             },
+            "bpe" => PyBPETokenizer::from_pretrained(py, pretrained_model_name_or_path, None)?
+                .into_py_any(py),
             // T5/LLaMA checkpoints ship a SentencePiece model, and this crate
             // implements WordPiece and BPE only. Loading one of those with the
             // BPE reader (what this used to do) produces a tokenizer that
@@ -609,20 +620,23 @@ pub fn pipeline(
 
     match resolved_task {
         PipelineTask::TextGeneration => {
-            let parts = PyTextGenerationPipeline::new(model_bound, tokenizer_bound, device)?;
-            Py::new(py, parts).and_then(|pipeline| pipeline.into_py_any(py))
+            let initializer = PyTextGenerationPipeline::new(model_bound, tokenizer_bound, device)?;
+            Py::new(py, initializer).and_then(|pipeline| pipeline.into_py_any(py))
         },
         PipelineTask::TextClassification => {
-            let parts = PyTextClassificationPipeline::new(model_bound, tokenizer_bound, device)?;
-            Py::new(py, parts).and_then(|pipeline| pipeline.into_py_any(py))
+            let initializer =
+                PyTextClassificationPipeline::new(model_bound, tokenizer_bound, device)?;
+            Py::new(py, initializer).and_then(|pipeline| pipeline.into_py_any(py))
         },
         PipelineTask::TokenClassification => {
-            let parts = PyTokenClassificationPipeline::new(model_bound, tokenizer_bound, device)?;
-            Py::new(py, parts).and_then(|pipeline| pipeline.into_py_any(py))
+            let initializer =
+                PyTokenClassificationPipeline::new(model_bound, tokenizer_bound, device)?;
+            Py::new(py, initializer).and_then(|pipeline| pipeline.into_py_any(py))
         },
         PipelineTask::QuestionAnswering => {
-            let parts = PyQuestionAnsweringPipeline::new(model_bound, tokenizer_bound, device)?;
-            Py::new(py, parts).and_then(|pipeline| pipeline.into_py_any(py))
+            let initializer =
+                PyQuestionAnsweringPipeline::new(model_bound, tokenizer_bound, device)?;
+            Py::new(py, initializer).and_then(|pipeline| pipeline.into_py_any(py))
         },
     }
 }

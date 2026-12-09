@@ -8,8 +8,7 @@
 use super::helpers::{config_to_dict, parse_bert_config, tokenized_input_from_tensors};
 use super::losses;
 use super::weights::{
-    load_config_from_hub, load_pretrained_weights, report_weight_loading,
-    save_pretrained_for_model,
+    load_config_from_hub, load_pretrained_weights, report_weight_loading, save_pretrained_for_model,
 };
 use crate::tensor::PyTensor;
 use pyo3::exceptions::PyValueError;
@@ -18,8 +17,7 @@ use serde_json::Value;
 use trustformers_core::tensor::Tensor;
 use trustformers_core::traits::Model;
 use trustformers_models::bert::{
-    BertConfig, BertForQuestionAnswering, BertForSequenceClassification,
-    BertForTokenClassification,
+    BertConfig, BertForQuestionAnswering, BertForSequenceClassification, BertForTokenClassification,
 };
 
 /// Owned Python reference alias (pyo3 0.28 removed the `PyObject` type alias from
@@ -257,7 +255,6 @@ impl PyBertForSequenceClassification {
     }
 }
 
-
 /// BERT for Token Classification (e.g. named-entity recognition)
 ///
 /// Wraps the real [`trustformers_models::bert::BertForTokenClassification`]: a
@@ -465,7 +462,6 @@ impl PyBertForTokenClassification {
     }
 }
 
-
 /// BERT for Question Answering (extractive span prediction)
 ///
 /// Wraps the real [`trustformers_models::bert::BertForQuestionAnswering`]: a
@@ -595,7 +591,9 @@ impl PyBertForQuestionAnswering {
                         &start.inner,
                         &end.inner,
                     )
-                    .map_err(|e| PyValueError::new_err(format!("Loss calculation failed: {}", e)))?;
+                    .map_err(|e| {
+                        PyValueError::new_err(format!("Loss calculation failed: {}", e))
+                    })?;
 
                     let loss = PyTensor::from_tensor(Tensor::scalar(loss_value).map_err(|e| {
                         PyValueError::new_err(format!("Failed to create loss tensor: {}", e))
@@ -624,7 +622,13 @@ impl PyBertForQuestionAnswering {
         start_positions: Option<&PyTensor>,
         end_positions: Option<&PyTensor>,
     ) -> PyResult<PyObject> {
-        self.forward(input_ids, attention_mask, token_type_ids, start_positions, end_positions)
+        self.forward(
+            input_ids,
+            attention_mask,
+            token_type_ids,
+            start_positions,
+            end_positions,
+        )
     }
 
     /// Save this model's config and parameters to `save_directory`.
